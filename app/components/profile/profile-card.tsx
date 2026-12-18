@@ -14,6 +14,7 @@ import { useRolePermission } from "@/hooks/use-role-permission"
 import { PERMISSIONS } from "@/lib/permissions"
 import { WebsiteConfigPanel } from "./website-config-panel"
 import { ApiKeyPanel } from "./api-key-panel"
+import { RegisteredAccountsPanel } from "@/components/custom/registered-accounts-panel"
 
 interface ProfileCardProps {
   user: User
@@ -68,6 +69,7 @@ export function ProfileCard({ user }: ProfileCardProps) {
   const { checkPermission } = useRolePermission()
   const canManageWebhook = checkPermission(PERMISSIONS.MANAGE_WEBHOOK)
   const canPromote = checkPermission(PERMISSIONS.PROMOTE_USER)
+  const canManageEmail = checkPermission(PERMISSIONS.MANAGE_EMAIL)
   const canManageConfig = checkPermission(PERMISSIONS.MANAGE_CONFIG)
 
   return (
@@ -147,6 +149,7 @@ export function ProfileCard({ user }: ProfileCardProps) {
 
       {canManageConfig && <WebsiteConfigPanel />}
       {canManageConfig && <EmailServiceConfig />}
+      {canManageEmail && <RegisteredAccountsPanel />}
       {canPromote && <PromotePanel />}
       {canManageWebhook && <ApiKeyPanel />}
 

@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react"
 import { useTranslations } from "next-intl"
 import { CreateDialog } from "./create-dialog"
 import { ShareDialog } from "./share-dialog"
+import { RenewEmailButton } from "@/components/custom/renew-email-button"
 import { Mail, RefreshCw, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -211,6 +212,13 @@ export function EmailList({ onEmailSelect, selectedEmailId }: EmailListProps) {
                     </div>
                   </div>
                   <div className="opacity-0 group-hover:opacity-100 flex gap-1" onClick={(e) => e.stopPropagation()}>
+                    <RenewEmailButton
+                      emailId={email.id}
+                      expiresAt={email.expiresAt}
+                      onRenewed={(id, expiresAt) =>
+                        setEmails(prev => prev.map(e => e.id === id ? { ...e, expiresAt } : e))
+                      }
+                    />
                     <ShareDialog emailId={email.id} emailAddress={email.address} />
                     <Button
                       variant="ghost"

@@ -1,0 +1,55 @@
+# Custom features (fork-only, not in upstream)
+
+This fork adds three features on top of upstream
+[beilunyang/moemail](https://github.com/beilunyang/moemail) without
+changing any upstream behaviour. All original features stay as-is.
+
+## 1. Verification-code extraction + one-tap copy
+
+- `app/lib/custom/verification-code.ts` — extracts codes from the
+  subject/body/HTML (keyword-adjacent, bracketed, own-line, spaced
+  digits, alphanumeric). Ordinary mail without a code shows nothing.
+- `app/components/custom/verification-code-banner.tsx` — big banner
+  in the message detail view and a compact chip in the message list;
+  click to copy.
+
+## 2. Registered accounts in the backend
+
+- `app/api/roles/registered-accounts/route.ts` — read-only list of
+  registered users (username / email / name / role) with each
+  account's mailboxes and expiry. Open to Emperor / Duke / Knight
+  (anyone with `manage_email`); civilians get 403. Password hashes
+  and tokens are never selected.
+- `app/components/custom/registered-accounts-panel.tsx` — panel on
+  the profile page with search and pagination. Upstream's
+  Emperor-only role panel is untouched.
+
+## 3. Renew an email address
+
+- `app/api/emails/[id]/renew/route.ts` — `POST { durationMs }` with
+  one of the existing expiry options (1h / 24h / 3d) or `0` for
+  permanent. Extends from `max(now, current expiry)`, so renewing
+  early never loses time; an expired-but-not-cleaned address revives.
+- `app/components/custom/renew-email-button.tsx` — dropdown button
+  next to share/delete in the email list (hidden when permanent).
+
+## Coexisting with upstream updates
+
+Everything custom lives in new files. The only upstream files
+touched are four components, with insertions only (no deletions):
+
+- `app/components/emails/message-view.tsx` — import + banner render
+- `app/components/emails/message-list.tsx` — import + chip render
+- `app/components/emails/email-list.tsx` — import + renew button
+- `app/components/profile/profile-card.tsx` — import + panel render
+
+The two new API routes sit under `/api/emails/` and `/api/roles/` so
+the existing middleware matcher and permission checks cover them —
+no middleware changes, no schema changes, no new tables, no new
+dependencies, no upstream i18n files touched (custom labels are
+self-contained zh/en).
+
+To sync upstream: merge `beilunyang/moemail` master into this fork's
+master as usual. Conflicts, if any, can only be in the four hook
+points above; keep both sides (upstream change + the custom
+import/render lines).

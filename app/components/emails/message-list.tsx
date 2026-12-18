@@ -9,6 +9,7 @@ import { useThrottle } from "@/hooks/use-throttle"
 import { EMAIL_CONFIG } from "@/config"
 import { useToast } from "@/components/ui/use-toast"
 import { ShareMessageDialog } from "./share-message-dialog"
+import { VerificationCodeChip } from "@/components/custom/verification-code-banner"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -251,6 +252,9 @@ export function MessageList({ email, messageType, onMessageSelect, selectedMessa
                         {new Date(message.received_at || message.sent_at || 0).toLocaleString()}
                       </span>
                     </div>
+                    {messageType !== 'sent' && (
+                      <VerificationCodeChip subject={message.subject} content={message.content} html={message.html} />
+                    )}
                   </div>
                   <div className="opacity-0 group-hover:opacity-100 flex gap-1" onClick={(e) => e.stopPropagation()}>
                     <ShareMessageDialog
