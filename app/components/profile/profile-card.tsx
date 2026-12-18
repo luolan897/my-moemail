@@ -15,6 +15,7 @@ import { PERMISSIONS } from "@/lib/permissions"
 import { WebsiteConfigPanel } from "./website-config-panel"
 import { ApiKeyPanel } from "./api-key-panel"
 import { RegisteredAccountsPanel } from "@/components/custom/registered-accounts-panel"
+import { RolePermissionsPanel } from "@/components/custom/role-permissions-panel"
 
 interface ProfileCardProps {
   user: User
@@ -150,6 +151,7 @@ export function ProfileCard({ user }: ProfileCardProps) {
       {canManageConfig && <WebsiteConfigPanel />}
       {canManageConfig && <EmailServiceConfig />}
       {canManageEmail && <RegisteredAccountsPanel />}
+      <RolePermissionsPanel />
       {canPromote && <PromotePanel />}
       {canManageWebhook && <ApiKeyPanel />}
 

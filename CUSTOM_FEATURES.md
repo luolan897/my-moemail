@@ -1,6 +1,6 @@
 # Custom features (fork-only, not in upstream)
 
-This fork adds three features on top of upstream
+This fork adds these features on top of upstream
 [beilunyang/moemail](https://github.com/beilunyang/moemail) without
 changing any upstream behaviour. All original features stay as-is.
 
@@ -31,7 +31,14 @@ changing any upstream behaviour. All original features stay as-is.
   Older accounts show an estimated time (first role assignment,
   else earliest mailbox) and IP as unrecorded.
 
-## 3. Renew an email address
+## 3. Role permissions panel
+
+- `app/components/custom/role-permissions-panel.tsx` — profile-page
+  panel spelling out what Emperor / Duke / Knight / Civilian can do,
+  derived from the real `ROLE_PERMISSIONS` map and default daily
+  send limits, highlighting the viewer's own role.
+
+## 4. Renew an email address
 
 - `app/api/emails/[id]/renew/route.ts` — `POST { durationMs }` with
   one of the existing expiry options (1h / 24h / 3d) or `0` for
