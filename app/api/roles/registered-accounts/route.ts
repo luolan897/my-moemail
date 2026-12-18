@@ -3,6 +3,7 @@ import { users, userRoles, roles, emails } from "@/lib/schema"
 import { eq, like, or, sql, desc } from "drizzle-orm"
 import { checkPermission } from "@/lib/auth"
 import { PERMISSIONS, ROLES } from "@/lib/permissions"
+import { getRegistrationRecords } from "@/lib/custom/registration-log"
 
 /**
  * Custom feature (not in upstream MoeMail): list registered accounts
@@ -65,6 +66,7 @@ export async function GET(request: Request) {
         email: users.email,
         image: users.image,
         role: roles.name,
+        roleCreatedAt: userRoles.createdAt,
       })
       .from(users)
       .leftJoin(userRoles, eq(userRoles.userId, users.id))
@@ -77,6 +79,7 @@ export async function GET(request: Request) {
     // Mailboxes for just this page of users, newest first.
     const now = Date.now()
     const countsByUser = new Map<string, { total: number; active: number }>()
+    const earliestMailboxByUser = new Map<string, number>()
     const mailboxesByUser = new Map<
       string,
       { address: string; createdAt: number; expiresAt: number; permanent: boolean; active: boolean }[]
@@ -98,6 +101,11 @@ export async function GET(request: Request) {
         counts.total += 1
         if (box.expiresAt.getTime() > now) counts.active += 1
         countsByUser.set(box.userId, counts)
+        const boxCreated = box.createdAt.getTime()
+        const earliest = earliestMailboxByUser.get(box.userId)
+        if (earliest === undefined || boxCreated < earliest) {
+          earliestMailboxByUser.set(box.userId, boxCreated)
+        }
         const list = mailboxesByUser.get(box.userId) || []
         if (list.length < MAX_MAILBOXES_PER_USER) {
           list.push({
@@ -112,10 +120,33 @@ export async function GET(request: Request) {
       }
     }
 
+    const registrationRecords = await getRegistrationRecords(
+      userList.map((u) => u.id)
+    )
+
     return Response.json({
       accounts: userList.map((u) => {
         const mailboxes = mailboxesByUser.get(u.id) || []
+        const record = registrationRecords.get(u.id)
+        // Upstream never stored registration time/IP. New accounts
+        // have an exact record; older ones fall back to when their
+        // role was first assigned (first sign-in), then to their
+        // earliest mailbox, and are flagged as estimates.
+        let registeredAt: number | null = null
+        let registeredAtEstimated = false
+        if (record) {
+          registeredAt = record.createdAt
+        } else if (u.roleCreatedAt) {
+          registeredAt = u.roleCreatedAt.getTime()
+          registeredAtEstimated = true
+        } else if (earliestMailboxByUser.has(u.id)) {
+          registeredAt = earliestMailboxByUser.get(u.id) as number
+          registeredAtEstimated = true
+        }
         return {
+          registeredAt,
+          registeredAtEstimated,
+          registrationIp: record?.ip || null,
           id: u.id,
           name: u.name,
           username: u.username,

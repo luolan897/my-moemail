@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { register } from "@/lib/auth"
 import { authSchema, AuthSchema } from "@/lib/validation"
 import { verifyTurnstileToken } from "@/lib/turnstile"
+import { clientIpFromHeaders, recordRegistration } from "@/lib/custom/registration-log"
 
 export const runtime = "edge"
 
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
     }
 
     const user = await register(username, password)
+    await recordRegistration(user.id, clientIpFromHeaders(request.headers), "credentials")
 
     return NextResponse.json({ user })
   } catch (error) {

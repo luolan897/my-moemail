@@ -23,6 +23,13 @@ changing any upstream behaviour. All original features stay as-is.
 - `app/components/custom/registered-accounts-panel.tsx` — panel on
   the profile page with search and pagination. Upstream's
   Emperor-only role panel is untouched.
+- Registration IP + time: upstream never stored either, so
+  `app/lib/custom/registration-log.ts` keeps its own lazily-created
+  `custom_user_registration` table (no upstream schema/migration
+  changes). New credential registrations and OAuth sign-ups record
+  the client IP (`cf-connecting-ip`) and time; the panel shows them.
+  Older accounts show an estimated time (first role assignment,
+  else earliest mailbox) and IP as unrecorded.
 
 ## 3. Renew an email address
 
@@ -36,20 +43,23 @@ changing any upstream behaviour. All original features stay as-is.
 ## Coexisting with upstream updates
 
 Everything custom lives in new files. The only upstream files
-touched are four components, with insertions only (no deletions):
+touched are these, with insertions only (no deletions):
 
 - `app/components/emails/message-view.tsx` — import + banner render
 - `app/components/emails/message-list.tsx` — import + chip render
 - `app/components/emails/email-list.tsx` — import + renew button
 - `app/components/profile/profile-card.tsx` — import + panel render
+- `app/api/auth/register/route.ts` — import + record registration
+- `app/lib/auth.ts` — imports + `createUser` event recording OAuth
+  registrations
 
 The two new API routes sit under `/api/emails/` and `/api/roles/` so
 the existing middleware matcher and permission checks cover them —
-no middleware changes, no schema changes, no new tables, no new
-dependencies, no upstream i18n files touched (custom labels are
+no middleware changes, no upstream schema changes (one custom
+table created lazily at runtime), no new dependencies, no upstream i18n files touched (custom labels are
 self-contained zh/en).
 
 To sync upstream: merge `beilunyang/moemail` master into this fork's
-master as usual. Conflicts, if any, can only be in the four hook
+master as usual. Conflicts, if any, can only be in the hook
 points above; keep both sides (upstream change + the custom
 import/render lines).

@@ -13,6 +13,8 @@ import { authSchema, AuthSchema } from "@/lib/validation"
 import { generateAvatarUrl } from "./avatar"
 import { getUserId } from "./apiKey"
 import { verifyTurnstileToken } from "./turnstile"
+import { headers } from "next/headers"
+import { clientIpFromHeaders, recordRegistration } from "./custom/registration-log"
 
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
   [ROLES.EMPEROR]: "皇帝（网站所有者）",
@@ -163,6 +165,14 @@ export const {
     }),
   ],
   events: {
+    async createUser({ user }) {
+      if (!user.id) return
+      try {
+        await recordRegistration(user.id, clientIpFromHeaders(await headers()), "oauth")
+      } catch (error) {
+        console.error('Error recording registration:', error)
+      }
+    },
     async signIn({ user }) {
       if (!user.id) return
 

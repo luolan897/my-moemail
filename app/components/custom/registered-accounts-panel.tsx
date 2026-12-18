@@ -27,6 +27,9 @@ interface Account {
   email: string | null
   image: string | null
   role: string | null
+  registeredAt: number | null
+  registeredAtEstimated: boolean
+  registrationIp: string | null
   mailboxCount: number
   activeMailboxCount: number
   mailboxes: Mailbox[]
@@ -179,6 +182,17 @@ export function RegisteredAccountsPanel() {
                     <div className="truncate text-xs text-muted-foreground">
                       {account.email || (zh ? "未绑定邮箱" : "No email bound")}
                       {account.name && account.username ? ` · ${account.name}` : ""}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {zh ? "注册" : "Registered"}{" "}
+                      {account.registeredAt
+                        ? `${new Date(account.registeredAt).toLocaleString()}${account.registeredAtEstimated ? (zh ? "（推算）" : " (estimated)") : ""}`
+                        : zh
+                          ? "时间未知"
+                          : "time unknown"}
+                      {" · IP "}
+                      {account.registrationIp ||
+                        (zh ? "无记录" : "not recorded")}
                     </div>
                   </div>
                   <span className="shrink-0 text-xs text-muted-foreground">
