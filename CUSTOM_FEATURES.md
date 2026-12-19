@@ -70,3 +70,18 @@ To sync upstream: merge `beilunyang/moemail` master into this fork's
 master as usual. Conflicts, if any, can only be in the hook
 points above; keep both sides (upstream change + the custom
 import/render lines).
+
+### 6. Emperor-editable role permissions
+
+- `app/lib/custom/role-permissions.ts` + `app/api/roles/permissions/route.ts`:
+  the Emperor can edit what duke/knight/civilian may do from the
+  "各等级功能" panel (checkboxes + save + reset to defaults).
+  Overrides are stored in the existing SITE_CONFIG KV under
+  `CUSTOM_ROLE_PERMISSIONS`; roles without an override keep the
+  upstream defaults. The Emperor always has every permission and
+  cannot be edited (no lock-out). Only an Emperor session may PUT.
+- `checkPermission` in `app/lib/auth.ts` now delegates to
+  `hasEffectivePermission` (one-line change), so edits take effect
+  server-side immediately. `app/hooks/use-role-permission.ts`
+  fetches the effective map from `/api/roles/permissions` for UI
+  gating, falling back to upstream defaults while loading.

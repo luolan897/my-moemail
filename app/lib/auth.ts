@@ -6,7 +6,7 @@ import { createDb, Db } from "./db"
 import { accounts, users, roles, userRoles } from "./schema"
 import { eq } from "drizzle-orm"
 import { getRequestContext } from "@cloudflare/next-on-pages"
-import { Permission, hasPermission, ROLES, Role } from "./permissions"
+import { Permission, ROLES, Role } from "./permissions" // custom: hasPermission replaced by hasEffectivePermission below
 import CredentialsProvider from "next-auth/providers/credentials"
 import { hashPassword, comparePassword } from "@/lib/utils"
 import { authSchema, AuthSchema } from "@/lib/validation"
@@ -15,6 +15,7 @@ import { getUserId } from "./apiKey"
 import { verifyTurnstileToken } from "./turnstile"
 import { headers } from "next/headers"
 import { clientIpFromHeaders, recordRegistration } from "./custom/registration-log"
+import { hasEffectivePermission } from "./custom/role-permissions"
 
 const ROLE_DESCRIPTIONS: Record<Role, string> = {
   [ROLES.EMPEROR]: "皇帝（网站所有者）",
@@ -87,7 +88,7 @@ export async function checkPermission(permission: Permission) {
   })
 
   const userRoleNames = userRoleRecords.map(ur => ur.role.name)
-  return hasPermission(userRoleNames as Role[], permission)
+  return hasEffectivePermission(userRoleNames as Role[], permission)
 }
 
 export const {

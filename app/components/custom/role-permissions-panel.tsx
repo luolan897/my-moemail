@@ -9,9 +9,11 @@
  * upstream i18n files are touched.
  */
 
+import { useEffect, useState } from "react"
 import { useLocale } from "next-intl"
-import { Check, Crown, X } from "lucide-react"
-import { PERMISSIONS, ROLE_PERMISSIONS, ROLES, Role } from "@/lib/permissions"
+import { Check, Crown, Loader2, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { PERMISSIONS, ROLE_PERMISSIONS, ROLES, Permission, Role } from "@/lib/permissions"
 import { EMAIL_CONFIG } from "@/config"
 import { useRolePermission } from "@/hooks/use-role-permission"
 
@@ -52,18 +54,23 @@ const ROLE_INFO: Record<Role, { zh: string; en: string; descZh: string; descEn: 
 interface Feature {
   zh: string
   en: string
-  has: (role: Role) => boolean
+  permission?: Permission
+  has: (role: Role, effective: Record<Role, Permission[]>) => boolean
   note?: (role: Role, zh: boolean) => string | null
 }
 
-const has = (role: Role, permission: (typeof PERMISSIONS)[keyof typeof PERMISSIONS]) =>
-  ROLE_PERMISSIONS[role].includes(permission)
+const has = (
+  role: Role,
+  permission: Permission,
+  effective: Record<Role, Permission[]>
+) => effective[role].includes(permission)
 
 const FEATURES: Feature[] = [
   {
     zh: "使用邮箱（创建临时邮箱、收信、续期、分享、验证码一键复制）",
     en: "Use mailboxes (create, receive, renew, share, copy codes)",
-    has: (role) => has(role, PERMISSIONS.MANAGE_EMAIL),
+    permission: PERMISSIONS.MANAGE_EMAIL,
+    has: (role, effective) => has(role, PERMISSIONS.MANAGE_EMAIL, effective),
   },
   {
     zh: "发邮件",
@@ -79,27 +86,32 @@ const FEATURES: Feature[] = [
   {
     zh: "Webhook 通知（新邮件推送到自己的地址）",
     en: "Webhook notifications for new mail",
-    has: (role) => has(role, PERMISSIONS.MANAGE_WEBHOOK),
+    permission: PERMISSIONS.MANAGE_WEBHOOK,
+    has: (role, effective) => has(role, PERMISSIONS.MANAGE_WEBHOOK, effective),
   },
   {
     zh: "API Key（用程序接口建邮箱、读邮件）",
     en: "API keys (programmatic access)",
-    has: (role) => has(role, PERMISSIONS.MANAGE_API_KEY),
+    permission: PERMISSIONS.MANAGE_API_KEY,
+    has: (role, effective) => has(role, PERMISSIONS.MANAGE_API_KEY, effective),
   },
   {
     zh: "看已注册账户（注册时间、IP 和他们的邮箱）",
     en: "View registered accounts (time, IP, mailboxes)",
-    has: (role) => has(role, PERMISSIONS.MANAGE_EMAIL),
+    permission: PERMISSIONS.MANAGE_EMAIL,
+    has: (role, effective) => has(role, PERMISSIONS.MANAGE_EMAIL, effective),
   },
   {
     zh: "提升/管理用户等级",
     en: "Promote and manage user roles",
-    has: (role) => has(role, PERMISSIONS.PROMOTE_USER),
+    permission: PERMISSIONS.PROMOTE_USER,
+    has: (role, effective) => has(role, PERMISSIONS.PROMOTE_USER, effective),
   },
   {
     zh: "网站配置（邮箱域名、发信服务、默认等级、安全验证等）",
     en: "Site config (domains, sending service, default role, Turnstile…)",
-    has: (role) => has(role, PERMISSIONS.MANAGE_CONFIG),
+    permission: PERMISSIONS.MANAGE_CONFIG,
+    has: (role, effective) => has(role, PERMISSIONS.MANAGE_CONFIG, effective),
   },
 ]
 
@@ -108,6 +120,70 @@ export function RolePermissionsPanel() {
   const zh = locale.startsWith("zh")
   const { roles } = useRolePermission()
   const myRoles = new Set((roles || []).map((r) => r.name))
+  const isEmperor = myRoles.has(ROLES.EMPEROR)
+  const [effective, setEffective] = useState<Record<Role, Permission[]>>(
+    ROLE_PERMISSIONS as Record<Role, Permission[]>
+  )
+  const [draft, setDraft] = useState<Record<Role, Permission[]> | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetch("/api/roles/permissions")
+      .then(
+        (response) =>
+          response.json() as Promise<{
+            permissions?: Record<Role, Permission[]>
+          }>
+      )
+      .then((data) => {
+        if (data.permissions) setEffective(data.permissions)
+      })
+      .catch(() => {})
+  }, [])
+
+  const shown = draft || effective
+
+  const toggle = (role: Role, permission: Permission) => {
+    const base = draft || effective
+    const current = base[role]
+    const next = current.includes(permission)
+      ? current.filter((item) => item !== permission)
+      : [...current, permission]
+    setDraft({ ...base, [role]: next })
+    setMessage(null)
+  }
+
+  const save = async (value: Record<Role, Permission[]>) => {
+    setSaving(true)
+    setMessage(null)
+    try {
+      const response = await fetch("/api/roles/permissions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          duke: value.duke,
+          knight: value.knight,
+          civilian: value.civilian,
+        }),
+      })
+      const data = (await response.json()) as {
+        error?: string
+        permissions?: Record<Role, Permission[]>
+      }
+      if (!response.ok) {
+        setMessage(data.error || (zh ? "保存失败" : "Save failed"))
+        return
+      }
+      if (data.permissions) setEffective(data.permissions)
+      setDraft(null)
+      setMessage(zh ? "已保存，立即生效" : "Saved and in effect")
+    } catch {
+      setMessage(zh ? "网络错误，请稍后再试" : "Network error, please try again")
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <div className="bg-background rounded-lg border-2 border-primary/20 p-6">
@@ -116,6 +192,11 @@ export function RolePermissionsPanel() {
         <h2 className="text-lg font-semibold">
           {zh ? "各等级功能" : "What each role can do"}
         </h2>
+        {isEmperor && (
+          <span className="text-xs text-muted-foreground">
+            {zh ? "皇帝可直接勾选修改" : "Emperor can edit below"}
+          </span>
+        )}
       </div>
 
       <div className="space-y-5">
@@ -142,14 +223,21 @@ export function RolePermissionsPanel() {
               </div>
               <ul className="mt-2 space-y-1">
                 {FEATURES.map((feature) => {
-                  const allowed = feature.has(role)
+                  const allowed = feature.has(role, shown)
                   const note = feature.note?.(role, zh)
                   return (
                     <li
                       key={feature.en}
                       className={`flex items-start gap-2 text-sm ${allowed ? "" : "text-muted-foreground"}`}
                     >
-                      {allowed ? (
+                      {isEmperor && role !== ROLES.EMPEROR && feature.permission ? (
+                        <input
+                          type="checkbox"
+                          className="mt-1 h-4 w-4 shrink-0 accent-primary"
+                          checked={allowed}
+                          onChange={() => toggle(role, feature.permission as Permission)}
+                        />
+                      ) : allowed ? (
                         <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                       ) : (
                         <X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" />
@@ -172,9 +260,35 @@ export function RolePermissionsPanel() {
         })}
       </div>
 
+      {isEmperor && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            disabled={saving || !draft}
+            onClick={() => draft && save(draft)}
+          >
+            {saving && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+            {zh ? "保存修改" : "Save changes"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() =>
+              save(ROLE_PERMISSIONS as Record<Role, Permission[]>)
+            }
+          >
+            {zh ? "恢复默认" : "Reset to defaults"}
+          </Button>
+          {message && (
+            <span className="text-xs text-muted-foreground">{message}</span>
+          )}
+        </div>
+      )}
+
       <p className="mt-4 text-xs text-muted-foreground">
         {zh
-          ? "说明：发邮件要皇帝先在网站配置里启用发信服务；公爵、骑士的每日发件上限皇帝可以改；同时能用的邮箱数量上限是全站统一设置（默认 30 个），不分等级。"
+          ? "说明：上面的勾选只有皇帝能改，保存后立即生效，皇帝自己的权限不能改（防锁死）；发邮件要皇帝先在网站配置里启用发信服务，公爵、骑士的每日发件上限在发信服务配置里改；同时能用的邮箱数量上限是全站统一设置（默认 30 个），不分等级。"
           : "Notes: sending requires the Emperor to enable the email service; Duke/Knight daily send limits can be adjusted by the Emperor; the active-mailbox cap is site-wide (default 30), not per role."}
       </p>
     </div>
