@@ -41,7 +41,15 @@ function sanitize(value: unknown): string[] | null {
 
 export type EffectivePermissions = Record<Role, string[]>
 
+// Short isolate-level cache: checkPermission runs on many requests,
+// and re-reading KV each time adds latency/CPU on the free plan
+// (Error 1102 headroom). 30s staleness after an Emperor edit made
+// in another isolate is acceptable; the saving isolate updates at once.
+let cache: { value: EffectivePermissions; at: number } | null = null
+const CACHE_MS = 30_000
+
 export async function getEffectiveRolePermissions(): Promise<EffectivePermissions> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value
   const effective: EffectivePermissions = {
     emperor: [...ALL_PERMISSIONS],
     duke: [...ROLE_PERMISSIONS.duke, VIEW_REGISTERED_ACCOUNTS],
@@ -69,6 +77,7 @@ export async function getEffectiveRolePermissions(): Promise<EffectivePermission
   } catch (error) {
     console.error("Failed to read custom role permissions:", error)
   }
+  cache = { value: effective, at: Date.now() }
   return effective
 }
 
@@ -93,5 +102,6 @@ export async function saveRolePermissions(
     KV_KEY,
     JSON.stringify({ __v: 2, ...overrides })
   )
+  cache = null
   return getEffectiveRolePermissions()
 }
