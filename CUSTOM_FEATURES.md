@@ -85,3 +85,9 @@ import/render lines).
   server-side immediately. `app/hooks/use-role-permission.ts`
   fetches the effective map from `/api/roles/permissions` for UI
   gating, falling back to upstream defaults while loading.
+- "View registered accounts" is its own permission
+  (`view_registered_accounts`, in `role-permissions-client.ts`),
+  separate from `manage_email`, so the two panel checkboxes toggle
+  independently. Defaults: emperor/duke/knight. Overrides saved
+  before this split (no `__v: 2` marker) are migrated on read:
+  roles that had `manage_email` keep viewing registered accounts.

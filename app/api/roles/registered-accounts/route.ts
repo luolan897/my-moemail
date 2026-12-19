@@ -2,6 +2,7 @@ import { createDb } from "@/lib/db"
 import { users, userRoles, roles, emails } from "@/lib/schema"
 import { eq, like, or, sql, desc } from "drizzle-orm"
 import { checkPermission } from "@/lib/auth"
+import { VIEW_REGISTERED_ACCOUNTS } from "@/lib/custom/role-permissions"
 import { PERMISSIONS, ROLES } from "@/lib/permissions"
 import { getRegistrationRecords } from "@/lib/custom/registration-log"
 
@@ -23,7 +24,9 @@ export const runtime = "edge"
 const MAX_MAILBOXES_PER_USER = 50
 
 export async function GET(request: Request) {
-  const canView = await checkPermission(PERMISSIONS.MANAGE_EMAIL)
+  const canView = await checkPermission(
+    VIEW_REGISTERED_ACCOUNTS as typeof PERMISSIONS.MANAGE_EMAIL
+  )
   if (!canView) {
     return Response.json({ error: "权限不足" }, { status: 403 })
   }

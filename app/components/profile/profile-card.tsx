@@ -15,6 +15,7 @@ import { PERMISSIONS } from "@/lib/permissions"
 import { WebsiteConfigPanel } from "./website-config-panel"
 import { ApiKeyPanel } from "./api-key-panel"
 import { RegisteredAccountsPanel } from "@/components/custom/registered-accounts-panel"
+import { VIEW_REGISTERED_ACCOUNTS } from "@/lib/custom/role-permissions-client"
 import { RolePermissionsPanel } from "@/components/custom/role-permissions-panel"
 
 interface ProfileCardProps {
@@ -70,7 +71,9 @@ export function ProfileCard({ user }: ProfileCardProps) {
   const { checkPermission } = useRolePermission()
   const canManageWebhook = checkPermission(PERMISSIONS.MANAGE_WEBHOOK)
   const canPromote = checkPermission(PERMISSIONS.PROMOTE_USER)
-  const canManageEmail = checkPermission(PERMISSIONS.MANAGE_EMAIL)
+  const canManageEmail = checkPermission(
+    VIEW_REGISTERED_ACCOUNTS as typeof PERMISSIONS.MANAGE_EMAIL
+  ) // custom: registered-accounts panel has its own permission
   const canManageConfig = checkPermission(PERMISSIONS.MANAGE_CONFIG)
 
   return (

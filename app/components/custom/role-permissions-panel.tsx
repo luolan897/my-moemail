@@ -13,7 +13,8 @@ import { useEffect, useState } from "react"
 import { useLocale } from "next-intl"
 import { Check, Crown, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { PERMISSIONS, ROLE_PERMISSIONS, ROLES, Permission, Role } from "@/lib/permissions"
+import { PERMISSIONS, ROLE_PERMISSIONS, ROLES, Role } from "@/lib/permissions"
+import { VIEW_REGISTERED_ACCOUNTS } from "@/lib/custom/role-permissions-client"
 import { EMAIL_CONFIG } from "@/config"
 import { useRolePermission } from "@/hooks/use-role-permission"
 
@@ -54,15 +55,15 @@ const ROLE_INFO: Record<Role, { zh: string; en: string; descZh: string; descEn: 
 interface Feature {
   zh: string
   en: string
-  permission?: Permission
-  has: (role: Role, effective: Record<Role, Permission[]>) => boolean
+  permission?: string
+  has: (role: Role, effective: Record<Role, string[]>) => boolean
   note?: (role: Role, zh: boolean) => string | null
 }
 
 const has = (
   role: Role,
-  permission: Permission,
-  effective: Record<Role, Permission[]>
+  permission: string,
+  effective: Record<Role, string[]>
 ) => effective[role].includes(permission)
 
 const FEATURES: Feature[] = [
@@ -98,8 +99,8 @@ const FEATURES: Feature[] = [
   {
     zh: "看已注册账户（注册时间、IP 和他们的邮箱）",
     en: "View registered accounts (time, IP, mailboxes)",
-    permission: PERMISSIONS.MANAGE_EMAIL,
-    has: (role, effective) => has(role, PERMISSIONS.MANAGE_EMAIL, effective),
+    permission: VIEW_REGISTERED_ACCOUNTS,
+    has: (role, effective) => has(role, VIEW_REGISTERED_ACCOUNTS, effective),
   },
   {
     zh: "提升/管理用户等级",
@@ -121,10 +122,16 @@ export function RolePermissionsPanel() {
   const { roles } = useRolePermission()
   const myRoles = new Set((roles || []).map((r) => r.name))
   const isEmperor = myRoles.has(ROLES.EMPEROR)
-  const [effective, setEffective] = useState<Record<Role, Permission[]>>(
-    ROLE_PERMISSIONS as Record<Role, Permission[]>
-  )
-  const [draft, setDraft] = useState<Record<Role, Permission[]> | null>(null)
+  const [effective, setEffective] = useState<Record<Role, string[]>>({
+    emperor: [
+      ...ROLE_PERMISSIONS.emperor,
+      VIEW_REGISTERED_ACCOUNTS,
+    ],
+    duke: [...ROLE_PERMISSIONS.duke, VIEW_REGISTERED_ACCOUNTS],
+    knight: [...ROLE_PERMISSIONS.knight, VIEW_REGISTERED_ACCOUNTS],
+    civilian: [...ROLE_PERMISSIONS.civilian],
+  })
+  const [draft, setDraft] = useState<Record<Role, string[]> | null>(null)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -133,7 +140,7 @@ export function RolePermissionsPanel() {
       .then(
         (response) =>
           response.json() as Promise<{
-            permissions?: Record<Role, Permission[]>
+            permissions?: Record<Role, string[]>
           }>
       )
       .then((data) => {
@@ -144,7 +151,7 @@ export function RolePermissionsPanel() {
 
   const shown = draft || effective
 
-  const toggle = (role: Role, permission: Permission) => {
+  const toggle = (role: Role, permission: string) => {
     const base = draft || effective
     const current = base[role]
     const next = current.includes(permission)
@@ -154,7 +161,7 @@ export function RolePermissionsPanel() {
     setMessage(null)
   }
 
-  const save = async (value: Record<Role, Permission[]>) => {
+  const save = async (value: Record<Role, string[]>) => {
     setSaving(true)
     setMessage(null)
     try {
@@ -169,7 +176,7 @@ export function RolePermissionsPanel() {
       })
       const data = (await response.json()) as {
         error?: string
-        permissions?: Record<Role, Permission[]>
+        permissions?: Record<Role, string[]>
       }
       if (!response.ok) {
         setMessage(data.error || (zh ? "保存失败" : "Save failed"))
@@ -235,7 +242,7 @@ export function RolePermissionsPanel() {
                           type="checkbox"
                           className="mt-1 h-4 w-4 shrink-0 accent-primary"
                           checked={allowed}
-                          onChange={() => toggle(role, feature.permission as Permission)}
+                          onChange={() => toggle(role, feature.permission as string)}
                         />
                       ) : allowed ? (
                         <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
@@ -275,7 +282,12 @@ export function RolePermissionsPanel() {
             variant="outline"
             disabled={saving}
             onClick={() =>
-              save(ROLE_PERMISSIONS as Record<Role, Permission[]>)
+              save({
+                emperor: [],
+                duke: [...ROLE_PERMISSIONS.duke, VIEW_REGISTERED_ACCOUNTS],
+                knight: [...ROLE_PERMISSIONS.knight, VIEW_REGISTERED_ACCOUNTS],
+                civilian: [...ROLE_PERMISSIONS.civilian],
+              })
             }
           >
             {zh ? "恢复默认" : "Reset to defaults"}

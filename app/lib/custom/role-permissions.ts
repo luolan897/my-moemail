@@ -21,24 +21,31 @@ import {
 
 const KV_KEY = "CUSTOM_ROLE_PERMISSIONS"
 
+export { VIEW_REGISTERED_ACCOUNTS } from "./role-permissions-client"
+import { VIEW_REGISTERED_ACCOUNTS } from "./role-permissions-client"
+
 export const EDITABLE_ROLES: Role[] = [ROLES.DUKE, ROLES.KNIGHT, ROLES.CIVILIAN]
 
-const ALL_PERMISSIONS = Object.values(PERMISSIONS) as Permission[]
+const ALL_PERMISSIONS = [
+  ...(Object.values(PERMISSIONS) as Permission[]),
+  VIEW_REGISTERED_ACCOUNTS,
+] as string[]
 
-function sanitize(value: unknown): Permission[] | null {
+function sanitize(value: unknown): string[] | null {
   if (!Array.isArray(value)) return null
-  return value.filter((item): item is Permission =>
-    ALL_PERMISSIONS.includes(item as Permission)
+  return value.filter(
+    (item): item is string =>
+      typeof item === "string" && ALL_PERMISSIONS.includes(item)
   )
 }
 
-export async function getEffectiveRolePermissions(): Promise<
-  Record<Role, Permission[]>
-> {
-  const effective: Record<Role, Permission[]> = {
+export type EffectivePermissions = Record<Role, string[]>
+
+export async function getEffectiveRolePermissions(): Promise<EffectivePermissions> {
+  const effective: EffectivePermissions = {
     emperor: [...ALL_PERMISSIONS],
-    duke: [...ROLE_PERMISSIONS.duke],
-    knight: [...ROLE_PERMISSIONS.knight],
+    duke: [...ROLE_PERMISSIONS.duke, VIEW_REGISTERED_ACCOUNTS],
+    knight: [...ROLE_PERMISSIONS.knight, VIEW_REGISTERED_ACCOUNTS],
     civilian: [...ROLE_PERMISSIONS.civilian],
   }
   try {
@@ -47,7 +54,17 @@ export async function getEffectiveRolePermissions(): Promise<
     const parsed = JSON.parse(raw) as Record<string, unknown>
     for (const role of EDITABLE_ROLES) {
       const permissions = sanitize(parsed[role])
-      if (permissions) effective[role] = permissions
+      if (!permissions) continue
+      // v1 saves predate the separate view-registered-accounts
+      // permission: it rode on MANAGE_EMAIL then, so carry it over.
+      if (
+        parsed.__v !== 2 &&
+        permissions.includes(PERMISSIONS.MANAGE_EMAIL) &&
+        !permissions.includes(VIEW_REGISTERED_ACCOUNTS)
+      ) {
+        permissions.push(VIEW_REGISTERED_ACCOUNTS)
+      }
+      effective[role] = permissions
     }
   } catch (error) {
     console.error("Failed to read custom role permissions:", error)
@@ -57,7 +74,7 @@ export async function getEffectiveRolePermissions(): Promise<
 
 export async function hasEffectivePermission(
   userRoles: Role[],
-  permission: Permission
+  permission: string
 ): Promise<boolean> {
   if (userRoles.includes(ROLES.EMPEROR)) return true
   const effective = await getEffectiveRolePermissions()
@@ -66,15 +83,15 @@ export async function hasEffectivePermission(
 
 export async function saveRolePermissions(
   input: Record<string, unknown>
-): Promise<Record<Role, Permission[]>> {
-  const overrides: Partial<Record<Role, Permission[]>> = {}
+): Promise<EffectivePermissions> {
+  const overrides: Partial<Record<Role, string[]>> = {}
   for (const role of EDITABLE_ROLES) {
     const permissions = sanitize(input[role])
     if (permissions) overrides[role] = permissions
   }
   await getRequestContext().env.SITE_CONFIG.put(
     KV_KEY,
-    JSON.stringify(overrides)
+    JSON.stringify({ __v: 2, ...overrides })
   )
   return getEffectiveRolePermissions()
 }
